@@ -407,7 +407,7 @@ export def "product get" [
 }
 
 export def "product list" [
-  --type: string@"nu-complete product type" = "enterable",
+  --type: string@"nu-complete product type" = "selectable",
   --include-fields: list<string> = ['name' 'description' 'components.name' 'components.description'],
   # What data to fetch for queried products. A full set of product fields takes significantly more
   # time to receive and parse, and is rarely what you want.
