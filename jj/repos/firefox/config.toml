@@ -21,10 +21,8 @@ backend = "watchman"
 register-snapshot-trigger = false
 
 [git]
-fetch = ["origin", "upstream"]
-
-[remotes.origin]
-auto-track-bookmarks = "*"
+fetch = ["origin", "private", "upstream"]
+push = ["origin", "private"]
 
 [revset-aliases]
 "trunk()" = "main@upstream"
