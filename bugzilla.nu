@@ -116,23 +116,36 @@ export def "bug create" [
   --type: oneof<nothing, string>@"nu-complete bug type" = null,
   --summary: oneof<nothing, string> = null,
   --description: oneof<nothing, string> = null,
-  --product: oneof<nothing, string> = null,
-  --component: oneof<nothing, string> = null,
+  --product-and-component: oneof<nothing, string>@"nu-complete bug create product-and-component" = null,
   --priority: oneof<nothing, string>@"nu-complete bug field priority" = null,
   --severity: oneof<nothing, string>@"nu-complete bug field severity" = null,
   --version: string = "unspecified",
   --alias: oneof<nothing, string> = null,
   --extra: record = {},
 ] {
+  let product_and_component = $product_and_component | each {
+    parse '{product} :: {component}'
+    | match $in {
+      [{ $product, $component }] => { [$product, $component] }
+      _ => {
+        error make {
+          msg: "expected `--product-and-component` to be of the form "
+          labels: [{
+            span: ($product_and_component | metadata).span
+          }]
+        }
+      }
+    }
+  }
   let input = $extra
     | merge_with_input "assigned_to" "--assign-to-me" (
-      if $assign_to_me { (whoami | get name) } else { null }
+      if $assign_to_me { whoami | get name } else { null }
     )
     | merge_with_input "type" "--type" $type
     | merge_with_input "summary" "--summary" $summary
     | merge_with_input "description" "--description" $description
-    | merge_with_input "product" "--product" $product
-    | merge_with_input "component" "--component" $component
+    | merge_with_input "product" "--product-and-component" $product_and_component.0
+    | merge_with_input "component" "--product-and-component" $product_and_component.1
     | merge_with_input "priority" "--priority" $priority
     | merge_with_input "severity" "--severity" $severity
     | merge_with_input "version" "--version" $version
@@ -223,7 +236,7 @@ export def "bugs apply-output-fmt" [
   let bugs = $in
   match $fmt {
     "full" => { $bugs }
-    null |"buglist" => {
+    null | "buglist" => {
       def _buglist_type_diags []: table<id: int type: any summary: any product: any assigned_to: string status: any resolution: any last_change_time: any> -> any {}
       $bugs | _buglist_type_diags
       # NOTE: This tries to emulate the format found in `buglist.cgi`.
@@ -310,6 +323,30 @@ def "merge_with_input" [
   $input
 }
 
+def "nu-complete bug create product-and-component" [] {
+  let completions = product list --type enterable --include-fields [
+    'name'
+    'components.name'
+    'components.description'
+  ] | each --flatten {|product|
+      $in.components
+      | each {|component|
+        {
+          value: $'"($product.name) :: ($component.name)"'
+          description: $component.description
+        }
+       }
+    }
+  {
+      options: {
+          case_sensitive: false,
+          completion_algorithm: 'fuzzy',
+          match_description: true,
+      },
+      completions: $completions
+  }
+}
+
 def "nu-complete bug field priority" [] {
   bug field 'priority' | bug field-values to-completions
 }
@@ -371,29 +408,17 @@ export def "product get" [
 
 export def "product list" [
   --type: string@"nu-complete product type" = "enterable",
-  --output-fmt: string@["full" "ids-only"] = "full",
-  # What data to fetch for queried products. `full` takes significantly more time to receive, but
-  # includes human-friendly information like names.
-]: nothing -> record<ids: list<int>> {
-  match $output_fmt {
-    "full" => {
-      # NOTE: We don't use `product get` here to sidestep validation for a non-zero number of ID(s)
-      # or name(s).
-      rest-api get-json $'product?type=($type)' | parse-response get "products"
-    }
-    "ids-only" => {
-      rest-api get-json $'product_($type)' | parse-response get "ids"
-    }
-    _ => {
-      error make {
-        msg: $"unrecognized output format `($output_fmt)`"
-        label: {
-          text: ""
-          span: (metadata $output_fmt).span
-        }
-      }
-    }
+  --include-fields: list<string> = ['name' 'description' 'components.name' 'components.description'],
+  # What data to fetch for queried products. A full set of product fields takes significantly more
+  # time to receive and parse, and is rarely what you want.
+]: nothing -> table {
+  mut params = {
+    type: $type
   }
+  if $include_fields != null {
+    $params = $params | merge { include_fields: $include_fields }
+  }
+  rest-api get-json $'product?($params | url build-query)' | parse-response get "products"
 }
 
 # Look up multiple bugs using the `quicksearch` field in the `Search Bugs` API:
@@ -414,7 +439,7 @@ export def "search" [
   --criteria: record = {},
   --include-fields: oneof<nothing, list<string>> = null,
   # A subset of bug fields that the server should return. Fewer fields generally receive a faster
-  # answer.
+  # answer. Overrides `--output-fmt`.
   --output-fmt: oneof<nothing, string>@"nu-complete bugs output-fmt" = null,
   # The formatting to apply to bugs returned here.
 ] {
