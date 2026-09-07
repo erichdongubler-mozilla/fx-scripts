@@ -13,8 +13,7 @@ export def "create" [
   (
     bugzilla bug create
       --assign-to-me=$assign_to_me
-      --product 'Core'
-      --component 'Graphics: WebGPU'
+      --product-and-component 'Core :: Graphics: WebGPU'
       --summary=$summary
       --type=$type
       --priority=$priority
