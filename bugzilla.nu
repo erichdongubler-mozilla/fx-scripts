@@ -126,7 +126,7 @@ export def "bug create" [
 ] {
   let input = $extra
     | merge_with_input "assigned_to" "--assign-to-me" (
-      if $assign_to_me { (whoami | get name) } else { null }
+      if $assign_to_me { whoami | get name } else { null }
     )
     | merge_with_input "type" "--type" $type
     | merge_with_input "summary" "--summary" $summary
