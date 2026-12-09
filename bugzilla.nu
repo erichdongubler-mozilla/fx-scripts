@@ -371,29 +371,17 @@ export def "product get" [
 
 export def "product list" [
   --type: string@"nu-complete product type" = "enterable",
-  --output-fmt: string@["full" "ids-only"] = "full",
-  # What data to fetch for queried products. `full` takes significantly more time to receive, but
-  # includes human-friendly information like names.
-]: nothing -> record<ids: list<int>> {
-  match $output_fmt {
-    "full" => {
-      # NOTE: We don't use `product get` here to sidestep validation for a non-zero number of ID(s)
-      # or name(s).
-      rest-api get-json $'product?type=($type)' | parse-response get "products"
-    }
-    "ids-only" => {
-      rest-api get-json $'product_($type)' | parse-response get "ids"
-    }
-    _ => {
-      error make {
-        msg: $"unrecognized output format `($output_fmt)`"
-        label: {
-          text: ""
-          span: (metadata $output_fmt).span
-        }
-      }
-    }
+  --include-fields: list<string> = ['name' 'description' 'components.name' 'components.description'],
+  # What data to fetch for queried products. A full set of product fields takes significantly more
+  # time to receive and parse, and is rarely what you want.
+]: nothing -> table {
+  mut params = {
+    type: $type
   }
+  if $include_fields != null {
+    $params = $params | merge { include_fields: $include_fields }
+  }
+  rest-api get-json $'product?($params | url build-query)' | parse-response get "products"
 }
 
 # Look up multiple bugs using the `quicksearch` field in the `Search Bugs` API:
