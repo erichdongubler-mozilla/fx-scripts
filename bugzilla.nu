@@ -116,14 +116,27 @@ export def "bug create" [
   --type: oneof<nothing, string>@"nu-complete bug type" = null,
   --summary: oneof<nothing, string> = null,
   --description: oneof<nothing, string> = null,
-  --product: oneof<nothing, string> = null,
-  --component: oneof<nothing, string> = null,
+  --product-and-component: oneof<nothing, string>@"nu-complete bug create product-and-component" = null,
   --priority: oneof<nothing, string>@"nu-complete bug field priority" = null,
   --severity: oneof<nothing, string>@"nu-complete bug field severity" = null,
   --version: string = "unspecified",
   --alias: oneof<nothing, string> = null,
   --extra: record = {},
 ] {
+  let product_and_component = $product_and_component | each {
+    parse '{product} :: {component}'
+    | match $in {
+      [{ $product, $component }] => { [$product, $component] }
+      _ => {
+        error make {
+          msg: "expected `--product-and-component` to be of the form "
+          labels: [{
+            span: ($product_and_component | metadata).span
+          }]
+        }
+      }
+    }
+  }
   let input = $extra
     | merge_with_input "assigned_to" "--assign-to-me" (
       if $assign_to_me { whoami | get name } else { null }
@@ -131,8 +144,8 @@ export def "bug create" [
     | merge_with_input "type" "--type" $type
     | merge_with_input "summary" "--summary" $summary
     | merge_with_input "description" "--description" $description
-    | merge_with_input "product" "--product" $product
-    | merge_with_input "component" "--component" $component
+    | merge_with_input "product" "--product-and-component" $product_and_component.0
+    | merge_with_input "component" "--product-and-component" $product_and_component.1
     | merge_with_input "priority" "--priority" $priority
     | merge_with_input "severity" "--severity" $severity
     | merge_with_input "version" "--version" $version
@@ -308,6 +321,30 @@ def "merge_with_input" [
   }
 
   $input
+}
+
+def "nu-complete bug create product-and-component" [] {
+  let completions = product list --type enterable --include-fields [
+    'name'
+    'components.name'
+    'components.description'
+  ] | each --flatten {|product|
+      $in.components
+      | each {|component|
+        {
+          value: $'"($product.name) :: ($component.name)"'
+          description: $component.description
+        }
+       }
+    }
+  {
+      options: {
+          case_sensitive: false,
+          completion_algorithm: 'fuzzy',
+          match_description: true,
+      },
+      completions: $completions
+  }
 }
 
 def "nu-complete bug field priority" [] {
