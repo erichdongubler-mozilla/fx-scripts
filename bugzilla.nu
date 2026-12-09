@@ -223,7 +223,7 @@ export def "bugs apply-output-fmt" [
   let bugs = $in
   match $fmt {
     "full" => { $bugs }
-    null |"buglist" => {
+    null | "buglist" => {
       def _buglist_type_diags []: table<id: int type: any summary: any product: any assigned_to: string status: any resolution: any last_change_time: any> -> any {}
       $bugs | _buglist_type_diags
       # NOTE: This tries to emulate the format found in `buglist.cgi`.
@@ -414,7 +414,7 @@ export def "search" [
   --criteria: record = {},
   --include-fields: oneof<nothing, list<string>> = null,
   # A subset of bug fields that the server should return. Fewer fields generally receive a faster
-  # answer.
+  # answer. Overrides `--output-fmt`.
   --output-fmt: oneof<nothing, string>@"nu-complete bugs output-fmt" = null,
   # The formatting to apply to bugs returned here.
 ] {
