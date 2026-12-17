@@ -10,9 +10,6 @@
 [git]
 fetch = ["origin", "upstream"]
 
-[remotes.origin]
-auto-track-bookmarks = "*"
-
 [revset-aliases]
 "trunk()" = "main@upstream"
 
