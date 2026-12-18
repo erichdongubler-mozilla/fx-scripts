@@ -1,7 +1,10 @@
 # Generate the contents of a `mozconfig` file suitable for debugging WebGPU.
 #
 # Generally, you'll want to replace `<gecko-checkout>/mozconfig` with the output of this command.
-export def "generate mozconfig" [] {
+export def "generate mozconfig" [
+  --windows-temp-dir: oneof<path, nothing> = null,
+  # See the `--windows-temp-dir` argument for `mozconfig generate`.
+] {
   const MOZCONFIG = path self '../mozconfig.nu'
   use $MOZCONFIG
 
@@ -14,6 +17,7 @@ export def "generate mozconfig" [] {
 
       # This, on the other hand, disables optimization for C++ code related to WebGPU.
       --build-hook $BUILD_HOOK
+      --windows-temp-dir $windows_temp_dir
   )
 }
 

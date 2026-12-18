@@ -18,6 +18,11 @@ export def "generate" [
   # Hook a Python script into the handling of each `moz.build` file by setting
   # `MOZ_BUILD_HOOK=<path>`. Canonicalizes the provided path, and replaces backslashes with forward
   # slash.
+  --windows-temp-dir: oneof<path, nothing> = null,
+  # Point `TEMP` and `TMP` for build subprocesses at this directory, e.g., one on a Dev Drive to
+  # avoid synchronous Defender scans. Uses `mk_add_options "export …"`, which reaches configure and
+  # every sub-make's children (but not the top-level `make` that `mach` starts). The directory must
+  # already exist. Windows-only: *nix tools mostly read `TMPDIR` instead.
   --disable-sandbox,
   --without-wasm-sandboxed-libraries,
 ]: nothing -> string {
@@ -75,6 +80,37 @@ export def "generate" [
         | path expand
         | str replace '\' '/' --all # `mach build` doesn't handle native Windows hook script paths. >:(
       $options = $options | append $'ac_add_options MOZ_WINDOWS_RS_DIR=($hook_script_path)'
+  }
+
+  if $windows_temp_dir != null {
+    if $nu.os-info.name != 'windows' {
+      error make {
+        msg: '`--windows-temp-dir` is only supported on Windows'
+        label: {
+          text: ''
+          span: (metadata $windows_temp_dir).span
+        }
+        help: 'You can set `TMPDIR` if you really need to on *nixes.'
+      }
+    }
+    if ($windows_temp_dir | path expand | path type) != 'dir' {
+      error make {
+        msg: '`--windows-temp-dir` must be an existing directory'
+        label: {
+          text: 'no directory here'
+          span: (metadata $windows_temp_dir).span
+          hint: ''
+        }
+        help: $'Confirm the path is right, and run `mkdir ($windows_temp_dir)`'
+      }
+    }
+    let dir = $windows_temp_dir
+      | path expand
+      | str replace '\' '/' --all # `mach build` doesn't handle native Windows hook script paths. >:(
+    $options = $options | append [
+      $'mk_add_options "export TEMP=($dir)"'
+      $'mk_add_options "export TMP=($dir)"'
+    ]
   }
 
   $options | append '' | str join "\n"
